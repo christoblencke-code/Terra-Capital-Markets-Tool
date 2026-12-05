@@ -455,7 +455,7 @@ def stooq_prices(ticker):
 
 
 def prices(ticker):
-    for fn in (tiingo_prices, stooq_prices):
+    for fn in (tiingo_prices,):  # Stooq now serves a web page to automated requests
         try:
             pts = fn(ticker)
             if pts:
@@ -530,6 +530,8 @@ def tickers():
                 misses = 0
             except Exception:
                 misses += 1
+                if any("429" in e for e in PRICE_ERRORS):
+                    misses = 99  # hourly quota used up (free Tiingo: 50 an hour); the rest come next hour
         if not pts and os.path.exists(pf):  # keep the last good file
             with open(pf) as fh:
                 pts = json.load(fh)

@@ -22,7 +22,7 @@ An alternative-data and 13F monitor. A GitHub Actions job runs every 5 minutes (
    - `CONTACT_EMAIL`: the SEC requires a contact email in the User-Agent of every request.
    - `EIA_API_KEY`: free from https://www.eia.gov/opendata/register.php
    - `FIRMS_MAP_KEY`: free from https://firms.modaps.eosdis.nasa.gov/api/map_key/
-   - `TIINGO_API_KEY`: free from https://www.tiingo.com (prices in the company lookup; Stooq is tried without it)
+   - `TIINGO_API_KEY`: free from https://www.tiingo.com (prices in the company lookup; the free plan allows 50 tickers an hour, so the first fill takes about four hours)
 3. Actions > "Refresh data and publish" > Run workflow. The first run reads every 13F and Form 4 filing and takes a few minutes; later runs reuse a cache.
 
 Watchlist, attention pages, CFTC contracts and 13F funds are all in `config.json` (funds by SEC CIK).
