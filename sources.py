@@ -20,7 +20,7 @@ CACHE = os.path.join(HERE, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
 CFG = {}
-VERSION = 2  # bump to make build.py refresh every signal on the next run
+VERSION = 3  # bump to make build.py refresh every signal on the next run
 
 
 def ua():
@@ -453,6 +453,60 @@ def aircraft():
     return out
 
 
+# ---------------------------------------------------------------- business jets (airplanes.live)
+BIZJET_TYPES = [  # ICAO type designators for common business jets
+    "GLF4", "GLF5", "GLF6", "G280", "GA5C", "GA6C", "GA7C", "GA8C", "GLEX", "GL5T", "GL7T", "GL8T",
+    "CL30", "CL35", "CL60", "FA7X", "FA8X", "F900", "F2TH", "FA6X", "FA50", "C680", "C68A", "C700",
+    "C750", "C560", "C56X", "C650", "C25A", "C25B", "C25C", "C25M", "C510", "C525", "E50P", "E55P",
+    "E545", "E550", "LJ35", "LJ45", "LJ60", "LJ75", "H25B", "HA4T", "PC24", "HDJT", "PRM1", "SF50"]
+
+
+def jets():
+    out = base("jets", "Business jets in the air, by region", "airplanes.live ADS-B feed, by aircraft type")
+    seen = {}
+    fails = 0
+    for t in BIZJET_TYPES:
+        try:
+            data = getj(f"https://api.airplanes.live/v2/type/{t}")
+        except Exception:
+            fails += 1
+            continue
+        finally:
+            time.sleep(1.05)  # the free API allows one request a second
+        for a in data.get("ac") or []:
+            lat, lon = a.get("lat"), a.get("lon")
+            if lat is None or lon is None or a.get("alt_baro") == "ground":
+                continue
+            seen[a.get("hex")] = (lat, lon, t)
+    if fails == len(BIZJET_TYPES):
+        raise RuntimeError("airplanes.live did not answer any request")
+    counts, types = {}, {}
+    for lat, lon, t in seen.values():
+        g = region(lat, lon)
+        counts[g] = counts.get(g, 0) + 1
+        types[t] = types.get(t, 0) + 1
+    n = len(seen)
+    # keep a rolling history of counts (persisted through the Actions cache)
+    hist_path = os.path.join(CACHE, "jets_history.json")
+    try:
+        with open(hist_path) as fh:
+            hist = json.load(fh)
+    except Exception:
+        hist = []
+    now = datetime.now(timezone.utc)
+    hist.append([now.strftime("%Y-%m-%dT%H:%MZ"), n])
+    hist = hist[-2016:]  # about 7 days at one sample every 5 minutes
+    with open(hist_path, "w") as fh:
+        json.dump(hist, fh)
+    out["series"] = sorted(([k, v] for k, v in counts.items()), key=lambda x: -x[1])
+    out["history"] = hist[-288:]
+    out["rows"] = sorted(([k, v] for k, v in types.items()), key=lambda x: -x[1])[:10]
+    out["headline"] = f"{n:,} business jets airborne"
+    out["detail"] = f"{len(BIZJET_TYPES)} jet types tracked" + (f"; {fails} type lookups failed" if fails else "")
+    out["as_of"] = now.strftime("%Y-%m-%d %H:%M UTC")
+    return out
+
+
 # ---------------------------------------------------------------- ships
 def ships():
     out = base("ships", "Ships: chokepoint transits", "AIS feed (aisstream.io or similar)")
@@ -463,7 +517,7 @@ def ships():
 
 
 ALL = [("odds", fed_odds), ("positioning", positioning), ("insiders", insiders), ("attention", attention),
-       ("13f", holdings_13f), ("power", power), ("heat", heat), ("aircraft", aircraft), ("ships", ships)]
+       ("13f", holdings_13f), ("power", power), ("heat", heat), ("jets", jets), ("aircraft", aircraft), ("ships", ships)]
 
 
 def run(name, fn):

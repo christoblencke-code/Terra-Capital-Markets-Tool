@@ -92,7 +92,7 @@ const int=n=>sign(n)+Math.abs(Math.round(n)).toLocaleString('en-AU');
 const money=n=>{const a=Math.abs(n);const s=a>=1e9?(a/1e9).toFixed(1)+'B':a>=1e6?(a/1e6).toFixed(0)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':a.toFixed(0);return sign(n)+'$'+s};
 const ord=n=>{const v=n%100;return n+((v>=11&&v<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))};const amt=n=>money(n).replace(/^\+/,'');
 const cls=n=>n>0?'pos':n<0?'neg':'';
-const TITLES={odds:'Prediction odds',positioning:'Positioning',insiders:'Insiders',attention:'Attention','13f':'13F holdings',power:'Power',heat:'Heat from orbit',aircraft:'Aircraft',ships:'Ships'};
+const TITLES={odds:'Prediction odds',positioning:'Positioning',insiders:'Insiders',attention:'Attention','13f':'13F holdings',power:'Power',heat:'Heat from orbit',jets:'Business jets',aircraft:'All aircraft',ships:'Ships'};
 const D={};let fundSel=0;
 
 function spark(series){if(!series||series.length<2)return'';const v=series.map(p=>+p[1]);
@@ -111,7 +111,7 @@ function card(id){const r=D[id];const t=TITLES[id];
  let body='';
  if(r.status==='ok'){body='<div class="h">'+esc(r.headline)+'</div><div class="d">'+esc(r.detail)+'</div>';
   if(id==='odds')body+='<div style="margin-top:6px">'+hbars(r.series,'%')+'</div>';
-  else if(id==='heat'||id==='aircraft')body+='<div style="margin-top:6px">'+hbars(r.series)+'</div>';
+  else if(id==='heat'||id==='aircraft'||id==='jets')body+='<div style="margin-top:6px">'+hbars(r.series)+'</div>';
   else if(id!=='13f')body+=spark(r.series);
   if(id==='13f')body+='<div class="d"><a href="#funds">See buys and sells by fund</a></div>';
   if(r.stale_error)body+='<div class="err">Latest refresh failed, showing last good data.</div>';

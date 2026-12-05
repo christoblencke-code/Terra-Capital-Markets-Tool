@@ -11,7 +11,8 @@ An alternative-data and 13F monitor. A GitHub Actions job runs every 5 minutes (
 | 13F top buys and sells by fund | SEC EDGAR | 12 hours (quarterly data) | `CONTACT_EMAIL` |
 | Power (Lower 48 demand) | EIA Open Data | every run | `EIA_API_KEY` |
 | Heat from orbit (satellite detections) | NASA FIRMS | 30 minutes | `FIRMS_MAP_KEY` |
-| Aircraft aloft by region | OpenSky Network | 15 minutes (anonymous rate limits) | nothing |
+| Business jets by region (48 jet types) | airplanes.live | every run | nothing |
+| All aircraft aloft by region | OpenSky Network | 15 minutes (anonymous rate limits) | nothing |
 | Ships through chokepoints | not built yet | | |
 
 ## Set-up
@@ -34,5 +35,5 @@ Watchlist, attention pages, CFTC contracts and 13F funds are all in `config.json
 ## Notes
 
 - 13F changes are share deltas valued at the price implied by the filing itself. 13Fs show long US equity and listed options only, filed up to 45 days after quarter end.
-- The aircraft panel counts all airborne transponders. Business jets need OpenSky's aircraft type database; that's the next step.
+- Business jets are counted by ICAO type code (list in `sources.py`). Jets without ADS-B coverage, mostly over oceans, are missed.
 - This repo is public. Keys live only in Actions secrets.
