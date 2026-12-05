@@ -66,6 +66,8 @@ def main():
             else:
                 r.pop("stale_error", None)
                 print(f"  {name:12} {r['status']:9} {r['seconds']}s  {r.get('headline') or r.get('error')}")
+                for e in r.get("price_errors", []):
+                    print(f"  {'':12} price error: {e}")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(r, fh, separators=(",", ":"))
         manifest["signals"].append(name)
