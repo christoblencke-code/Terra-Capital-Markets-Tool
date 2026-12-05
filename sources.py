@@ -20,7 +20,7 @@ CACHE = os.path.join(HERE, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
 CFG = {}
-VERSION = 5  # bump to make build.py refresh every signal on the next run
+VERSION = 6  # bump to make build.py refresh every signal on the next run
 
 
 def ua():
@@ -463,46 +463,32 @@ BIZJET_TYPES = [  # ICAO type designators for common business jets
     "E545", "E550", "LJ35", "LJ45", "LJ60", "LJ75", "H25B", "HA4T", "PC24", "HDJT", "PRM1", "SF50"]
 
 
+def type_db():
+    """ICAO hex -> type designator, from the tar1090 aircraft database (refreshed weekly)."""
+    import gzip
+    raw = get("https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz", ttl=7 * 86400, binary=True)
+    wanted = set(BIZJET_TYPES)
+    db = {}
+    for line in gzip.decompress(raw).decode("utf-8", "replace").splitlines():
+        parts = line.split(";")
+        if len(parts) > 2 and parts[2] in wanted:
+            db[parts[0].lower()] = parts[2]
+    if not db:
+        raise RuntimeError("aircraft type database was empty or unreadable")
+    return db
+
+
 def jets():
-    out = base("jets", "Business jets in the air, by region", "airplanes.live / adsb.lol ADS-B feeds, by aircraft type")
-    hosts = ["https://api.airplanes.live/v2/type/", "https://api.adsb.lol/v2/type/"]
-    errs = []
-
-    def worker(k):
-        """Fetch every other type, starting on host k; fall back to the other host."""
-        got, failed = [], 0
-        for t in BIZJET_TYPES[k::2]:
-            data = None
-            for attempt in range(4):
-                h = hosts[(k + attempt) % 2]
-                try:
-                    data = getj(h + t)
-                    break
-                except Exception as e:
-                    errs.append(f"{h.split('/')[2]}: {type(e).__name__}: {e}")
-                    time.sleep(2 + attempt)
-            time.sleep(1.1)  # each free API allows about one request a second
-            if data is None:
-                failed += 1
-                continue
-            for a in data.get("ac") or []:
-                if a.get("lat") is None or a.get("lon") is None or a.get("alt_baro") == "ground":
-                    continue
-                got.append((a.get("hex"), a["lat"], a["lon"], t))
-        return got, failed
-
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(2) as ex:
-        results = list(ex.map(worker, [0, 1]))
-    seen = {hx: (lat, lon, t) for got, _ in results for hx, lat, lon, t in got}
-    fails = sum(f for _, f in results)
-    last_err = errs[-1] if errs else ""
-    diag = {}
-    for e in errs:
-        k = e[:90]
-        diag[k] = diag.get(k, 0) + 1
-    if fails == len(BIZJET_TYPES):
-        raise RuntimeError("no ADS-B feed answered. Last error: " + last_err)
+    out = base("jets", "Business jets in the air, by region",
+               "OpenSky Network positions, typed with the tar1090 aircraft database")
+    db = type_db()
+    data = getj("https://opensky-network.org/api/states/all", ttl=600)  # shared with the aircraft panel
+    seen = {}
+    for st in data.get("states") or []:
+        hx, lon, lat, on_ground = (st[0] or "").lower(), st[5], st[6], st[8]
+        t = db.get(hx)
+        if t and lat is not None and lon is not None and not on_ground:
+            seen[hx] = (lat, lon, t)
     counts, types = {}, {}
     for lat, lon, t in seen.values():
         g = region(lat, lon)
@@ -524,9 +510,8 @@ def jets():
     out["series"] = sorted(([k, v] for k, v in counts.items()), key=lambda x: -x[1])
     out["history"] = hist[-288:]
     out["rows"] = sorted(([k, v] for k, v in types.items()), key=lambda x: -x[1])[:10]
-    out["diag"] = diag
     out["headline"] = f"{n:,} business jets airborne"
-    out["detail"] = f"{len(BIZJET_TYPES)} jet types tracked" + (f"; {fails} type lookups failed" if fails else "")
+    out["detail"] = f"{len(BIZJET_TYPES)} jet types, matched against {len(db):,} registered airframes"
     out["as_of"] = now.strftime("%Y-%m-%d %H:%M UTC")
     return out
 

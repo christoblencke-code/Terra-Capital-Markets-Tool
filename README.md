@@ -11,7 +11,7 @@ An alternative-data and 13F monitor. A GitHub Actions job runs every 5 minutes (
 | 13F top buys and sells by fund | SEC EDGAR | 12 hours (quarterly data) | `CONTACT_EMAIL` |
 | Power (Lower 48 demand) | EIA Open Data | every run | `EIA_API_KEY` |
 | Heat from orbit (satellite detections) | NASA FIRMS | 30 minutes | `FIRMS_MAP_KEY` |
-| Business jets by region (48 jet types) | airplanes.live | every run | nothing |
+| Business jets by region (48 jet types) | OpenSky positions + tar1090 aircraft database | 15 minutes | nothing |
 | All aircraft aloft by region | OpenSky Network | 15 minutes (anonymous rate limits) | nothing |
 | Ships through chokepoints | not built yet | | |
 
