@@ -20,7 +20,7 @@ CACHE = os.path.join(HERE, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
 CFG = {}
-VERSION = 4  # bump to make build.py refresh every signal on the next run
+VERSION = 5  # bump to make build.py refresh every signal on the next run
 
 
 def ua():
@@ -497,6 +497,10 @@ def jets():
     seen = {hx: (lat, lon, t) for got, _ in results for hx, lat, lon, t in got}
     fails = sum(f for _, f in results)
     last_err = errs[-1] if errs else ""
+    diag = {}
+    for e in errs:
+        k = e[:90]
+        diag[k] = diag.get(k, 0) + 1
     if fails == len(BIZJET_TYPES):
         raise RuntimeError("no ADS-B feed answered. Last error: " + last_err)
     counts, types = {}, {}
@@ -520,6 +524,7 @@ def jets():
     out["series"] = sorted(([k, v] for k, v in counts.items()), key=lambda x: -x[1])
     out["history"] = hist[-288:]
     out["rows"] = sorted(([k, v] for k, v in types.items()), key=lambda x: -x[1])[:10]
+    out["diag"] = diag
     out["headline"] = f"{n:,} business jets airborne"
     out["detail"] = f"{len(BIZJET_TYPES)} jet types tracked" + (f"; {fails} type lookups failed" if fails else "")
     out["as_of"] = now.strftime("%Y-%m-%d %H:%M UTC")
