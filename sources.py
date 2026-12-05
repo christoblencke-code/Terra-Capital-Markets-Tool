@@ -45,7 +45,9 @@ def get(url, ttl=0, binary=False, headers=None):
         if wait > 0:
             time.sleep(wait)
         _last_sec[0] = time.time()
-    h = {"User-Agent": ua(), "Accept-Encoding": "identity"}
+    # the contact email goes only to the SEC, which requires it
+    agent = ua() if "sec.gov" in url else "Crosscurrent research dashboard"
+    h = {"User-Agent": agent, "Accept-Encoding": "identity", "Accept": "application/json, text/csv, */*"}
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=40) as r:
@@ -462,24 +464,32 @@ BIZJET_TYPES = [  # ICAO type designators for common business jets
 
 
 def jets():
-    out = base("jets", "Business jets in the air, by region", "airplanes.live ADS-B feed, by aircraft type")
+    out = base("jets", "Business jets in the air, by region", "airplanes.live / adsb.lol ADS-B feeds, by aircraft type")
     seen = {}
     fails = 0
+    last_err = ""
+    hosts = ["https://api.airplanes.live/v2/type/", "https://api.adsb.lol/v2/type/"]
     for t in BIZJET_TYPES:
-        try:
-            data = getj(f"https://api.airplanes.live/v2/type/{t}")
-        except Exception:
+        data = None
+        for h in list(hosts):
+            try:
+                data = getj(h + t)
+                break
+            except Exception as e:
+                last_err = f"{h.split('/')[2]}: {type(e).__name__}: {e}"
+                if len(hosts) > 1 and t == BIZJET_TYPES[0]:
+                    hosts.remove(h)  # first type failed on this host: stop trying it
+        time.sleep(1.05)  # the free APIs allow about one request a second
+        if data is None:
             fails += 1
             continue
-        finally:
-            time.sleep(1.05)  # the free API allows one request a second
         for a in data.get("ac") or []:
             lat, lon = a.get("lat"), a.get("lon")
             if lat is None or lon is None or a.get("alt_baro") == "ground":
                 continue
             seen[a.get("hex")] = (lat, lon, t)
     if fails == len(BIZJET_TYPES):
-        raise RuntimeError("airplanes.live did not answer any request")
+        raise RuntimeError("no ADS-B feed answered. Last error: " + last_err)
     counts, types = {}, {}
     for lat, lon, t in seen.values():
         g = region(lat, lon)
