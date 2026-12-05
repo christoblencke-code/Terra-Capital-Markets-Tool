@@ -20,7 +20,7 @@ CACHE = os.path.join(HERE, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
 CFG = {}
-VERSION = 9  # bump to make build.py refresh every signal on the next run
+VERSION = 10  # bump to make build.py refresh every signal on the next run
 
 
 def ua():
@@ -427,6 +427,20 @@ def cusip_tickers(cusips):
     return known
 
 
+PRICE_ERRORS = []
+
+
+def tiingo_prices(ticker):
+    key = CFG.get("tiingo_api_key")
+    if not key:
+        return []
+    d1 = date.today() - timedelta(days=200)
+    rows = getj(f"https://api.tiingo.com/tiingo/daily/{ticker.lower()}/prices?startDate={d1}",
+                ttl=20 * 3600, timeout=15,
+                headers={"Authorization": f"Token {key}", "Content-Type": "application/json"})
+    return [[r["date"][:10], round(float(r["close"]), 2)] for r in rows if r.get("close") is not None]
+
+
 def stooq_prices(ticker):
     sym = ticker.lower().replace(".", "-") + ".us"
     d2 = date.today()
@@ -434,12 +448,27 @@ def stooq_prices(ticker):
     text = get(f"https://stooq.com/q/d/l/?s={sym}&d1={d1:%Y%m%d}&d2={d2:%Y%m%d}&i=d", ttl=20 * 3600,
                timeout=15)
     rows = list(csv.DictReader(io.StringIO(text)))
-    return [[r["Date"], round(float(r["Close"]), 2)] for r in rows if r.get("Close") not in (None, "", "N/D")]
+    pts = [[r["Date"], round(float(r["Close"]), 2)] for r in rows if r.get("Close") not in (None, "", "N/D")]
+    if not pts:
+        raise RuntimeError("no rows; response began: " + text[:80].replace("\n", " "))
+    return pts
+
+
+def prices(ticker):
+    for fn in (tiingo_prices, stooq_prices):
+        try:
+            pts = fn(ticker)
+            if pts:
+                return pts
+        except Exception as e:
+            if len(PRICE_ERRORS) < 6:
+                PRICE_ERRORS.append(f"{fn.__name__}: {type(e).__name__}: {str(e)[:100]}")
+    raise RuntimeError("no price source answered")
 
 
 def tickers():
     """Per-company index: 13F holders and changes, plus a price file per ticker."""
-    out = base("tickers", "Ticker index", "SEC 13F, OpenFIGI, Stooq")
+    out = base("tickers", "Ticker index", "SEC 13F, OpenFIGI, Tiingo or Stooq prices")
     if not CFG.get("contact_email"):
         out["status"] = "needs_key"
         out["error"] = "Needs CONTACT_EMAIL for SEC 13F data."
@@ -497,7 +526,7 @@ def tickers():
         pts = []
         if time.time() < budget and misses < 8:
             try:
-                pts = stooq_prices(t)
+                pts = prices(t)
                 misses = 0
             except Exception:
                 misses += 1
@@ -515,6 +544,7 @@ def tickers():
     out["rows"] = [dict(v, ticker=k) for k, v in sorted(index.items())]
     out["headline"] = f"{len(index)} companies indexed"
     out["detail"] = f"{got} with prices"
+    out["price_errors"] = PRICE_ERRORS[:6]
     out["as_of"] = max((f[1] for f in funds), default="")
     return out
 

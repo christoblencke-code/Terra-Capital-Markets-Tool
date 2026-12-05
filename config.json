@@ -2,6 +2,7 @@
   "contact_email": "",
   "eia_api_key": "",
   "firms_map_key": "",
+  "tiingo_api_key": "",
   "port": 8765,
   "watchlist": [
     "AAPL",

@@ -219,7 +219,7 @@ function drawPrice(p){const s=$('psvg');if(!s||!p.length)return;s.dataset.p=JSON
  const step=Math.ceil(v.length/(W<520?3:6));p.forEach((q,i)=>{if(i%step===0){const [Y,M,Dd]=q[0].split('-').map(Number);g+='<text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="middle" font-size="12" fill="var(--mute)">'+new Date(Y,M-1,Dd).toLocaleDateString('en-AU',{day:'numeric',month:'short'})+'</text>'}});
  const ln=v.map((n,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(n).toFixed(1)).join('');
  s.innerHTML=g+'<path d="'+ln+'" fill="none" stroke="var(--teal)" stroke-width="2"/><circle cx="'+x(v.length-1)+'" cy="'+y(v[v.length-1])+'" r="4" fill="var(--teal)"/>';
- const ch=100*(v[v.length-1]/v[0]-1);$('pcap').textContent='Daily close, '+p[0][0]+' to '+p[p.length-1][0]+': '+sign(ch)+Math.abs(ch).toFixed(1)+'%. Source: Stooq.'}
+ const ch=100*(v[v.length-1]/v[0]-1);$('pcap').textContent='Daily close, '+p[0][0]+' to '+p[p.length-1][0]+': '+sign(ch)+Math.abs(ch).toFixed(1)+'%.'}
 const pro=new ResizeObserver(()=>{const s=$('psvg');if(s&&s.dataset.p)drawPrice(JSON.parse(s.dataset.p))});pro.observe($('co'));
 $('q').addEventListener('change',e=>{if(e.target.value.trim())show(e.target.value.trim())});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim())show(e.target.value.trim())});
