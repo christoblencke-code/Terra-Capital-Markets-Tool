@@ -465,29 +465,38 @@ BIZJET_TYPES = [  # ICAO type designators for common business jets
 
 def jets():
     out = base("jets", "Business jets in the air, by region", "airplanes.live / adsb.lol ADS-B feeds, by aircraft type")
-    seen = {}
-    fails = 0
-    last_err = ""
     hosts = ["https://api.airplanes.live/v2/type/", "https://api.adsb.lol/v2/type/"]
-    for t in BIZJET_TYPES:
-        data = None
-        for attempt in range(4):  # alternate hosts; back off when rate-limited
-            h = hosts[attempt % 2]
-            try:
-                data = getj(h + t)
-                break
-            except Exception as e:
-                last_err = f"{h.split('/')[2]}: {type(e).__name__}: {e}"
-                time.sleep(2 + attempt)
-        time.sleep(1.1)  # the free APIs allow about one request a second
-        if data is None:
-            fails += 1
-            continue
-        for a in data.get("ac") or []:
-            lat, lon = a.get("lat"), a.get("lon")
-            if lat is None or lon is None or a.get("alt_baro") == "ground":
+    errs = []
+
+    def worker(k):
+        """Fetch every other type, starting on host k; fall back to the other host."""
+        got, failed = [], 0
+        for t in BIZJET_TYPES[k::2]:
+            data = None
+            for attempt in range(4):
+                h = hosts[(k + attempt) % 2]
+                try:
+                    data = getj(h + t)
+                    break
+                except Exception as e:
+                    errs.append(f"{h.split('/')[2]}: {type(e).__name__}: {e}")
+                    time.sleep(2 + attempt)
+            time.sleep(1.1)  # each free API allows about one request a second
+            if data is None:
+                failed += 1
                 continue
-            seen[a.get("hex")] = (lat, lon, t)
+            for a in data.get("ac") or []:
+                if a.get("lat") is None or a.get("lon") is None or a.get("alt_baro") == "ground":
+                    continue
+                got.append((a.get("hex"), a["lat"], a["lon"], t))
+        return got, failed
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as ex:
+        results = list(ex.map(worker, [0, 1]))
+    seen = {hx: (lat, lon, t) for got, _ in results for hx, lat, lon, t in got}
+    fails = sum(f for _, f in results)
+    last_err = errs[-1] if errs else ""
     if fails == len(BIZJET_TYPES):
         raise RuntimeError("no ADS-B feed answered. Last error: " + last_err)
     counts, types = {}, {}
