@@ -20,7 +20,7 @@ CACHE = os.path.join(HERE, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
 CFG = {}
-VERSION = 8  # bump to make build.py refresh every signal on the next run
+VERSION = 9  # bump to make build.py refresh every signal on the next run
 
 
 def ua():
@@ -184,7 +184,8 @@ def attention():
         views = [i["views"] for i in items]
         norm = statistics.median(views[:-1])
         ratio = views[-1] / norm if norm else 0
-        out["rows"].append({"name": label, "latest": views[-1], "median": round(norm), "ratio": round(ratio, 1),
+        out["rows"].append({"name": label, "ticker": CFG.get("attention_tickers", {}).get(label, ""),
+                            "latest": views[-1], "median": round(norm), "ratio": round(ratio, 1),
                             "date": items[-1]["timestamp"][:8],
                             "series": [[i["timestamp"][:8], i["views"]] for i in items]})
     if not out["rows"]:
@@ -258,6 +259,7 @@ def insiders():
         if not cik:
             continue
         buy = sell = 0.0
+        tlist = []
         for fl in recent_filings(submissions(cik), {"4"}, since):
             acc = fl["acc"].replace("-", "")
             doc = fl["doc"].split("/")[-1]
@@ -273,7 +275,10 @@ def insiders():
                 else:
                     sell += v
                 daily[d] = daily.get(d, 0) + (v if code == "P" else -v)
-        out["rows"].append({"ticker": tk, "buys": round(buy), "sells": round(sell), "net": round(buy - sell)})
+                tlist.append([d, owner, code, round(sh), round(px, 2), round(v)])
+        tlist.sort(reverse=True)
+        out["rows"].append({"ticker": tk, "buys": round(buy), "sells": round(sell), "net": round(buy - sell),
+                            "trades": tlist[:25]})
     out["rows"].sort(key=lambda r: r["net"])
     net = sum(r["net"] for r in out["rows"])
     out["series"] = sorted([k, round(v)] for k, v in daily.items() if k >= since)
@@ -381,6 +386,119 @@ def holdings_13f():
     out["headline"] = f"{len(ok)} funds, latest quarter {latest}"
     out["detail"] = "Quarter-on-quarter share changes, valued at the filing's own reported prices"
     out["as_of"] = latest
+    return out
+
+
+# ---------------------------------------------------------------- ticker drill-down
+OUT_DIR = ""  # set by build.py / app.py: where data/*.json files go
+
+
+def cusip_tickers(cusips):
+    """CUSIP -> ticker through OpenFIGI (free, 25 requests a minute, 10 ids each). Cached for good."""
+    path = os.path.join(CACHE, "cusip_ticker.json")
+    try:
+        with open(path) as fh:
+            known = json.load(fh)
+    except Exception:
+        known = {}
+    todo = [c for c in cusips if c and c not in known]
+    for i in range(0, len(todo), 10):
+        batch = todo[i:i + 10]
+        body = json.dumps([{"idType": "ID_CUSIP", "idValue": c, "exchCode": "US"} for c in batch]).encode()
+        req = urllib.request.Request("https://api.openfigi.com/v3/mapping", data=body, method="POST",
+                                     headers={"Content-Type": "application/json",
+                                              "User-Agent": "Crosscurrent research dashboard"})
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                res = json.loads(r.read())
+        except Exception:
+            time.sleep(10)
+            continue
+        for c, item in zip(batch, res):
+            data = item.get("data") or []
+            eq = [d for d in data if d.get("securityType2") in ("Common Stock", "Depositary Receipt", "Mutual Fund")] or data
+            known[c] = eq[0]["ticker"].replace("/", "-") if eq else ""
+        time.sleep(2.6)
+        with open(path, "w") as fh:
+            json.dump(known, fh)
+    return known
+
+
+def stooq_prices(ticker):
+    sym = ticker.lower().replace(".", "-") + ".us"
+    d2 = date.today()
+    d1 = d2 - timedelta(days=200)
+    text = get(f"https://stooq.com/q/d/l/?s={sym}&d1={d1:%Y%m%d}&d2={d2:%Y%m%d}&i=d", ttl=20 * 3600)
+    rows = list(csv.DictReader(io.StringIO(text)))
+    return [[r["Date"], round(float(r["Close"]), 2)] for r in rows if r.get("Close") not in (None, "", "N/D")]
+
+
+def tickers():
+    """Per-company index: 13F holders and changes, plus a price file per ticker."""
+    out = base("tickers", "Ticker index", "SEC 13F, OpenFIGI, Stooq")
+    if not CFG.get("contact_email"):
+        out["status"] = "needs_key"
+        out["error"] = "Needs CONTACT_EMAIL for SEC 13F data."
+        return out
+    funds = []
+    for label, cik in CFG["funds_13f"].items():
+        try:
+            name, fls = latest_two_13f(cik)
+            cur = parse_infotable(get(infotable_url(cik, fls[0]["acc"]), ttl=-1))
+            prev = parse_infotable(get(infotable_url(cik, fls[1]["acc"]), ttl=-1)) if len(fls) > 1 else {}
+            funds.append((label, fls[0]["period"], cur, prev))
+        except Exception:
+            continue
+    # universe: each fund's 25 largest holdings and 10 biggest buys and sells
+    universe = set()
+    for label, period, cur, prev in funds:
+        stocks = {k: h for k, h in cur.items() if not h["putcall"]}
+        universe |= {h["cusip"] for h in sorted(stocks.values(), key=lambda h: -h["value"])[:25]}
+        buys, sells = compare_13f(cur, prev)
+        universe |= {m["cusip"] for m in buys[:10] + sells[:10] if not m["putcall"]}
+    tmap = cusip_tickers(sorted(universe))
+    index = {}
+    for cusip in universe:
+        t = tmap.get(cusip)
+        if not t:
+            continue
+        holders = []
+        name = ""
+        for label, period, cur, prev in funds:
+            c, p = cur.get(cusip), prev.get(cusip)
+            if not c and not p:
+                continue
+            ref = c or p
+            name = name or ref["name"]
+            cs, ps = (c or {}).get("shares", 0), (p or {}).get("shares", 0)
+            px = ref["value"] / ref["shares"] if ref["shares"] else 0
+            book = sum(h["value"] for h in cur.values()) or 1
+            holders.append({"fund": label, "period": period, "shares": cs, "prev_shares": ps,
+                            "value": (c or {}).get("value", 0), "weight": round(100 * (c or {}).get("value", 0) / book, 2),
+                            "delta_value": (cs - ps) * px,
+                            "kind": "New" if not p else "Exit" if not c else "Add" if cs > ps else "Trim" if cs < ps else "Hold"})
+        holders.sort(key=lambda h: -h["value"])
+        index[t] = {"name": name, "cusip": cusip, "holders": holders}
+    for t in CFG["watchlist"]:
+        index.setdefault(t, {"name": t, "cusip": "", "holders": []})
+    # prices, one file per ticker so the page loads them on demand
+    pdir = os.path.join(OUT_DIR or os.path.join(HERE, "site", "data"), "prices")
+    os.makedirs(pdir, exist_ok=True)
+    got = 0
+    for t in sorted(index):
+        try:
+            pts = stooq_prices(t)
+        except Exception:
+            pts = []
+        if pts:
+            got += 1
+            index[t]["last"] = pts[-1]
+            with open(os.path.join(pdir, t + ".json"), "w") as fh:
+                json.dump(pts, fh, separators=(",", ":"))
+    out["rows"] = [dict(v, ticker=k) for k, v in sorted(index.items())]
+    out["headline"] = f"{len(index)} companies indexed"
+    out["detail"] = f"{got} with prices"
+    out["as_of"] = max((f[1] for f in funds), default="")
     return out
 
 
@@ -577,7 +695,7 @@ def ships():
 
 
 ALL = [("odds", fed_odds), ("positioning", positioning), ("insiders", insiders), ("attention", attention),
-       ("13f", holdings_13f), ("power", power), ("heat", heat), ("jets", jets), ("aircraft", aircraft), ("ships", ships)]
+       ("13f", holdings_13f), ("tickers", tickers), ("power", power), ("heat", heat), ("jets", jets), ("aircraft", aircraft), ("ships", ships)]
 
 
 def run(name, fn):

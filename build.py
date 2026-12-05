@@ -23,7 +23,7 @@ DATA = os.path.join(SITE, "data")
 
 # minimum seconds between refreshes, per signal
 INTERVAL = {"odds": 0, "positioning": 3 * 3600, "insiders": 3600, "attention": 6 * 3600,
-            "13f": 12 * 3600, "power": 0, "heat": 1800, "aircraft": 900, "jets": 900, "ships": 3 * 3600}
+            "13f": 12 * 3600, "tickers": 12 * 3600, "power": 0, "heat": 1800, "aircraft": 900, "jets": 900, "ships": 3 * 3600}
 
 
 def load_config():
@@ -36,6 +36,7 @@ def load_config():
 
 def main():
     sources.CFG = load_config()
+    sources.OUT_DIR = DATA
     os.makedirs(DATA, exist_ok=True)
     shutil.copy(os.path.join(HERE, "index.html"), os.path.join(SITE, "index.html"))
     open(os.path.join(SITE, ".nojekyll"), "w").close()

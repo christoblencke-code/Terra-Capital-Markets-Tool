@@ -42,6 +42,12 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as fh:
                 return self.send(200, fh.read(), "text/html; charset=utf-8")
+        if path.startswith("/data/prices/"):
+            fp = os.path.join(HERE, "site", path.lstrip("/"))
+            if os.path.isfile(fp) and ".." not in path:
+                with open(fp, "rb") as fh:
+                    return self.send(200, fh.read(), "application/json")
+            return self.send(404, "[]", "application/json")
         if path == "/data/manifest.json":
             m = {"built": "live (local)", "signals": [k for k, _ in sources.ALL]}
             return self.send(200, json.dumps(m), "application/json")
@@ -61,6 +67,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     cfg = load_config()
     sources.CFG = cfg
+    sources.OUT_DIR = os.path.join(HERE, "site", "data")
     port = int(cfg.get("port", 8765))
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://localhost:{port}"

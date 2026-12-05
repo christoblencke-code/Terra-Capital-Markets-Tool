@@ -48,6 +48,12 @@ td{border-bottom:1px solid var(--rule);padding:8px 10px 8px 0;vertical-align:top
 button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .facts{display:flex;flex-wrap:wrap;gap:6px 28px;font-size:14px;color:var(--mute);margin-bottom:16px}.facts b{color:var(--ink);font-weight:600}
 .kind{font-size:12px;font-weight:600;padding:1px 6px;border-radius:3px;border:1px solid currentColor;white-space:nowrap}
+.look{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
+.look input{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);width:min(100%,320px)}
+.look input:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{font:500 14px Inter,sans-serif;min-height:36px;padding:0 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:18px;cursor:pointer}
+.tk{color:var(--teal);cursor:pointer;text-decoration:underline;text-underline-offset:2px;background:none;border:0;font:inherit;padding:0}
+.pfig{position:relative;height:220px}.pfig svg{position:absolute;inset:0;width:100%;height:100%}
 a{color:var(--teal)}.scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
@@ -59,24 +65,31 @@ a{color:var(--teal)}.scroll{overflow-x:auto}
 <div class="grid" id="grid"></div>
 </div></section>
 
-<section class="band tint"><div class="wrap two">
+<section class="band tint" id="lookup"><div class="wrap">
+<h2>Look up a company</h2>
+<p class="note">Type a ticker to see which tracked funds hold it and how they changed it last quarter, insider trades, attention and six months of price. Covers the watchlist and every stock among the funds' largest holdings and biggest moves.</p>
+<div class="look"><input id="q" list="tl" placeholder="Ticker, e.g. AAPL" autocomplete="off" aria-label="Ticker"><datalist id="tl"></datalist><div class="chips" id="chips"></div></div>
+<div id="co"></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
 <div><h2>Positioning</h2><p class="note">Managed money net futures, CFTC weekly report. The marker shows where this week sits in the 52-week range.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Market</th><th class="num">Net</th><th class="num">Week chg</th><th>52-wk range</th></tr></thead><tbody id="pos"></tbody></table></div></div>
 <div><h2>Attention spikes</h2><p class="note">Yesterday's Wikipedia views against each page's 60-day median.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Company</th><th class="num">Views</th><th class="num">Median</th><th class="num">Ratio</th></tr></thead><tbody id="att"></tbody></table></div></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band tint"><div class="wrap">
 <h2>Insider trades, last 45 days</h2><p class="note">Open-market purchases and sales from Form 4 filings for the watchlist in config.json. Awards and option exercises are left out.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Ticker</th><th class="num">Bought</th><th class="num">Sold</th><th class="num">Net</th></tr></thead><tbody id="ins"></tbody></table></div>
 </div></section>
 
-<section class="band tint"><div class="wrap">
+<section class="band"><div class="wrap">
 <h2>Shipping chokepoints</h2><p class="note">Daily vessel transits from IMF PortWatch. The change column compares the last 7 days with the 60-day average.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Chokepoint</th><th class="num">Latest day</th><th class="num">Tankers</th><th class="num">7-day avg</th><th class="num">vs 60 days</th></tr></thead><tbody id="shp"></tbody></table></div>
 </div></section>
 
-<section class="band" id="funds"><div class="wrap">
+<section class="band tint" id="funds"><div class="wrap">
 <h2>13F holdings: what the funds bought and sold</h2>
 <p class="note">Each fund's latest 13F-HR against the quarter before. A change is valued at shares added or cut times the price implied by the filing. 13Fs are filed up to 45 days after quarter end and show long US positions only.</p>
 <h3>Most bought and sold across all funds</h3>
@@ -87,7 +100,7 @@ a{color:var(--teal)}.scroll{overflow-x:auto}
 <div id="fund"></div>
 </div></section>
 
-<section class="band"><div class="wrap"><p class="note" id="foot">Sources: Kalshi, CFTC, SEC EDGAR, Wikimedia, EIA, NASA FIRMS, OpenSky Network. Not investment advice.</p></div></section>
+<section class="band"><div class="wrap"><p class="note" id="foot">Sources: Kalshi, CFTC, SEC EDGAR, Wikimedia, EIA, NASA FIRMS, OpenSky Network, tar1090-db, IMF PortWatch, OpenFIGI, Stooq. Not investment advice.</p></div></section>
 
 <script>{
 const $=id=>document.getElementById(id);
@@ -133,19 +146,19 @@ function renderGrid(){$('grid').innerHTML=Object.keys(TITLES).map(card).join('')
 function renderTables(){const p=D.positioning;
  if(p&&p.status==='ok')$('pos').innerHTML=p.rows.map(r=>{const s=r.series.slice(-52).map(x=>x[1]),lo=Math.min(...s),hi=Math.max(...s);const at=hi>lo?100*(r.net-lo)/(hi-lo):50;
   return '<tr><td>'+esc(r.market)+'<br><span class="d" style="font-size:12px;color:var(--mute)">week of '+esc(r.date)+'</span></td><td class="num">'+int(r.net)+'</td><td class="num '+cls(r.change)+'">'+int(r.change)+'</td><td><span class="meter"><i style="left:calc('+at.toFixed(0)+'% - 1px)"></i></span>'+ord(r.pctile)+'</td></tr>'}).join('');
- const a=D.attention;if(a&&a.status==='ok')$('att').innerHTML=a.rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+r.latest.toLocaleString('en-AU')+'</td><td class="num">'+r.median.toLocaleString('en-AU')+'</td><td class="num '+(r.ratio>=2?'pos':'')+'">'+r.ratio.toFixed(1)+'x</td></tr>').join('');
- const i=D.insiders;if(i&&i.status==='ok')$('ins').innerHTML=i.rows.map(r=>'<tr><td>'+esc(r.ticker)+'</td><td class="num">'+amt(r.buys)+'</td><td class="num">'+money(-r.sells)+'</td><td class="num '+cls(r.net)+'">'+money(r.net)+'</td></tr>').join('');
+ const a=D.attention;if(a&&a.status==='ok')$('att').innerHTML=a.rows.map(r=>'<tr><td>'+tkLink(r.ticker,r.name)+'</td><td class="num">'+r.latest.toLocaleString('en-AU')+'</td><td class="num">'+r.median.toLocaleString('en-AU')+'</td><td class="num '+(r.ratio>=2?'pos':'')+'">'+r.ratio.toFixed(1)+'x</td></tr>').join('');
+ const i=D.insiders;if(i&&i.status==='ok')$('ins').innerHTML=i.rows.map(r=>'<tr><td>'+tkLink(r.ticker)+'</td><td class="num">'+amt(r.buys)+'</td><td class="num">'+money(-r.sells)+'</td><td class="num '+cls(r.net)+'">'+money(r.net)+'</td></tr>').join('');
  else if(i)$('ins').innerHTML='<tr><td colspan="4">'+esc(i.error)+'</td></tr>';
  const sh=D.ships;if(sh&&sh.status==='ok')$('shp').innerHTML=sh.rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+r.latest+'</td><td class="num">'+r.tankers+'</td><td class="num">'+r.avg7+'</td><td class="num '+(r.avg60>=5?cls(r.vs60):'')+'">'+sign(r.vs60)+Math.abs(r.vs60)+'%</td></tr>').join('');
  else if(sh)$('shp').innerHTML='<tr><td colspan="5">'+esc(sh.error)+'</td></tr>';
  render13f()}
 
-function moveRows(list,neg){return list.map(m=>'<tr><td>'+esc(m.name)+(m.putcall?' ('+esc(m.putcall)+')':'')+' <span class="kind '+(neg?'neg':'pos')+'">'+esc(m.kind)+'</span></td><td class="num '+(neg?'neg':'pos')+'">'+money(m.delta_value)+'</td><td class="num">'+int(m.shares_prev)+' → '+Math.round(m.shares_now).toLocaleString('en-AU')+'</td></tr>').join('')||'<tr><td colspan="3">No changes</td></tr>'}
+function moveRows(list,neg){return list.map(m=>'<tr><td>'+(C2T[m.cusip]&&!m.putcall?tkLink(C2T[m.cusip],m.name):esc(m.name))+(m.putcall?' ('+esc(m.putcall)+')':'')+' <span class="kind '+(neg?'neg':'pos')+'">'+esc(m.kind)+'</span></td><td class="num '+(neg?'neg':'pos')+'">'+money(m.delta_value)+'</td><td class="num">'+int(m.shares_prev)+' → '+Math.round(m.shares_now).toLocaleString('en-AU')+'</td></tr>').join('')||'<tr><td colspan="3">No changes</td></tr>'}
 function render13f(){const f=D['13f'];if(!f)return;
  if(f.status!=='ok'){$('fund').innerHTML='<p class="note">'+esc(f.error)+'</p>';return}
  const ok=f.rows.filter(r=>!r.error);
- const agg=(key)=>{const m={};for(const r of ok)for(const x of r[key]){if(x.putcall)continue;const k=x.cusip;(m[k]??={name:x.name,v:0,by:[]});m[k].v+=x.delta_value;m[k].by.push(r.fund)}return Object.values(m).sort((a,b)=>key==='buys'?b.v-a.v:a.v-b.v).slice(0,10)};
- const xr=(l,n)=>l.map(x=>'<tr><td>'+esc(x.name)+'</td><td class="num '+(n?'neg':'pos')+'">'+money(x.v)+'</td><td>'+esc(x.by.join(', '))+'</td></tr>').join('');
+ const agg=(key)=>{const m={};for(const r of ok)for(const x of r[key]){if(x.putcall)continue;const k=x.cusip;(m[k]??={name:x.name,cusip:k,v:0,by:[]});m[k].v+=x.delta_value;m[k].by.push(r.fund)}return Object.values(m).sort((a,b)=>key==='buys'?b.v-a.v:a.v-b.v).slice(0,10)};
+ const xr=(l,n)=>l.map(x=>'<tr><td>'+(C2T[x.cusip]?tkLink(C2T[x.cusip],x.name):esc(x.name))+'</td><td class="num '+(n?'neg':'pos')+'">'+money(x.v)+'</td><td>'+esc(x.by.join(', '))+'</td></tr>').join('');
  $('xb').innerHTML=xr(agg('buys'),0);$('xs').innerHTML=xr(agg('sells'),1);
  $('ftabs').innerHTML=f.rows.map((r,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===fundSel)+'">'+esc(r.fund)+'</button>').join('');
  const r=f.rows[fundSel];
@@ -163,7 +176,7 @@ async function loadAll(){try{const m=await (await fetch('data/manifest.json',{ca
  const b=m.built.startsWith('live')?'Local preview, fetched live':'Server refresh '+new Date(m.built).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
  $('built').textContent=b+' · page checks every minute';
  await Promise.all(m.signals.map(async id=>{try{const r=await (await fetch('data/'+id+'.json',{cache:'no-store'})).json();if(!(D[id]&&D[id].live))D[id]=r}catch(e){}renderGrid()}));
- renderTables();const d=$('dot');d.classList.remove('pulse');void d.offsetWidth;d.classList.add('pulse')}catch(e){$('built').textContent='Could not load data: '+e.message}}
+ indexTickers();renderTables();const d=$('dot');d.classList.remove('pulse');void d.offsetWidth;d.classList.add('pulse')}catch(e){$('built').textContent='Could not load data: '+e.message}}
 
 // Fast-moving feed fetched straight from the browser when the API allows it (CORS).
 // If it doesn't, the server copy above (refreshed every ~5 minutes) stays in place.
@@ -176,6 +189,41 @@ async function liveOdds(){try{const api='https://api.elections.kalshi.com/trade-
  D.odds={id:'odds',status:'ok',live:true,source:'Kalshi public API',headline:rows[0][1]+'% '+rows[0][0].toLowerCase(),detail:(best.e.title||'FOMC decision')+' · market closes '+best.c.slice(0,10),series:rows};
  renderGrid()}catch(e){/* blocked by CORS or offline: keep server data */}}
 
+
+// ---------------- company lookup
+const TK={},C2T={};
+function indexTickers(){const t=D.tickers;if(!t||t.status!=='ok')return;
+ for(const r of t.rows){TK[r.ticker]=r;if(r.cusip)C2T[r.cusip]=r.ticker}
+ $('tl').innerHTML=t.rows.map(r=>'<option value="'+esc(r.ticker)+'">'+esc(r.name)+'</option>').join('');
+ const pop=t.rows.slice().sort((a,b)=>b.holders.length-a.holders.length).slice(0,8);
+ $('chips').innerHTML=pop.map(r=>'<button data-t="'+esc(r.ticker)+'">'+esc(r.ticker)+'</button>').join('');
+ const h=location.hash.match(/^#co-([A-Za-z0-9-]+)$/);if(h&&TK[h[1].toUpperCase()]&&!$('co').dataset.t)show(h[1].toUpperCase(),false)}
+function tkLink(t,label){return TK[t]?'<button class="tk" data-t="'+esc(t)+'">'+esc(label||t)+'</button>':esc(label||t)}
+async function show(t,scroll=true){t=t.toUpperCase();const r=TK[t];if(!r){$('co').innerHTML='<p class="note">'+esc(t)+' is not in the index yet. It covers the watchlist and the funds\' largest holdings and biggest moves.</p>';return}
+ $('co').dataset.t=t;$('q').value=t;history.replaceState(null,'','#co-'+t);
+ const ins=(D.insiders&&D.insiders.rows||[]).find(x=>x.ticker===t);const att=(D.attention&&D.attention.rows||[]).find(x=>x.ticker===t);
+ const hold=r.holders.filter(h=>h.shares>0);
+ let h='<h3 style="font-size:26px">'+esc(r.name)+' <span style="color:var(--mute);font-size:18px">'+esc(t)+'</span></h3>';
+ h+='<div class="facts"><span>Held by <b>'+hold.length+'</b> tracked '+(hold.length===1?'fund':'funds')+'</span>'+(r.last?'<span>Last close <b>$'+r.last[1].toLocaleString('en-AU')+'</b> ('+esc(r.last[0])+')</span>':'')+(att?'<span>Attention <b>'+att.ratio.toFixed(1)+'x</b> normal</span>':'')+(ins?'<span>Insiders, 45 days <b class="'+cls(ins.net)+'">'+money(ins.net)+'</b></span>':'')+'</div>';
+ h+='<div class="pfig" id="pf"><svg id="psvg" role="img" aria-label="Six-month closing price"></svg></div><p class="note" id="pcap" style="margin-top:6px"></p>';
+ h+='<div class="two"><div class="scroll"><h3>Funds</h3><table class="stack"><thead><tr><th>Fund</th><th class="num">Value</th><th class="num">% of book</th><th>Last quarter</th></tr></thead><tbody>'+
+  (r.holders.map(x=>'<tr><td>'+esc(x.fund)+'</td><td class="num">'+amt(x.value)+'</td><td class="num">'+x.weight.toFixed(2)+'%</td><td><span class="kind '+(x.delta_value>0?'pos':x.delta_value<0?'neg':'')+'">'+esc(x.kind)+'</span> '+(x.kind==='Hold'?'':money(x.delta_value))+'</td></tr>').join('')||'<tr><td colspan="4">None of the tracked funds report it.</td></tr>')+'</tbody></table></div>';
+ h+='<div class="scroll"><h3>Insider trades</h3><table class="stack"><thead><tr><th>Date</th><th>Insider</th><th>Type</th><th class="num">Value</th></tr></thead><tbody>'+
+  (ins&&ins.trades&&ins.trades.length?ins.trades.map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td>'+(x[2]==='P'?'Buy':'Sale')+'</td><td class="num '+(x[2]==='P'?'pos':'neg')+'">'+amt(x[5])+'</td></tr>').join(''):'<tr><td colspan="4">'+(ins?'No open-market trades in 45 days.':'Insider trades cover the watchlist only. Add '+esc(t)+' to it in config.json.')+'</td></tr>')+'</tbody></table></div></div>';
+ $('co').innerHTML=h;if(scroll)$('lookup').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ try{const p=await (await fetch('data/prices/'+encodeURIComponent(t)+'.json',{cache:'no-store'})).json();if($('co').dataset.t!==t)return;drawPrice(p)}catch(e){$('pcap').textContent='No price history available for '+t+'.'}}
+function drawPrice(p){const s=$('psvg');if(!s||!p.length)return;s.dataset.p=JSON.stringify(p);const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const v=p.map(x=>x[1]);let lo=Math.min(...v),hi=Math.max(...v);const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;const L=W<520?40:56,B=24;
+ const x=i=>L+(W-L-8)*i/(v.length-1),y=n=>6+(H-6-B)*(hi-n)/(hi-lo);let g='';
+ for(let k=0;k<4;k++){const n=lo+(hi-lo)*k/3;g+='<line x1="'+L+'" x2="'+W+'" y1="'+y(n)+'" y2="'+y(n)+'" stroke="var(--rule)"/><text x="'+(L-6)+'" y="'+(y(n)+4)+'" text-anchor="end" font-size="12" fill="var(--mute)">'+n.toFixed(n<10?2:0)+'</text>'}
+ const step=Math.ceil(v.length/(W<520?3:6));p.forEach((q,i)=>{if(i%step===0){const [Y,M,Dd]=q[0].split('-').map(Number);g+='<text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="middle" font-size="12" fill="var(--mute)">'+new Date(Y,M-1,Dd).toLocaleDateString('en-AU',{day:'numeric',month:'short'})+'</text>'}});
+ const ln=v.map((n,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(n).toFixed(1)).join('');
+ s.innerHTML=g+'<path d="'+ln+'" fill="none" stroke="var(--teal)" stroke-width="2"/><circle cx="'+x(v.length-1)+'" cy="'+y(v[v.length-1])+'" r="4" fill="var(--teal)"/>';
+ const ch=100*(v[v.length-1]/v[0]-1);$('pcap').textContent='Daily close, '+p[0][0]+' to '+p[p.length-1][0]+': '+sign(ch)+Math.abs(ch).toFixed(1)+'%. Source: Stooq.'}
+const pro=new ResizeObserver(()=>{const s=$('psvg');if(s&&s.dataset.p)drawPrice(JSON.parse(s.dataset.p))});pro.observe($('co'));
+$('q').addEventListener('change',e=>{if(e.target.value.trim())show(e.target.value.trim())});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim())show(e.target.value.trim())});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)});
 const ro=new ResizeObserver(()=>drawSparks());ro.observe(document.body);
 loadAll().then(liveOdds);setInterval(loadAll,60000);setInterval(liveOdds,30000);
 }</script>

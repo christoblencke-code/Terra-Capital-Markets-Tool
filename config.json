@@ -50,5 +50,19 @@
     "Baupost Group": "1061768",
     "Tiger Global": "1167483",
     "Coatue Management": "1135730"
+  },
+  "attention_tickers": {
+    "Berkshire Hathaway": "BRK-B",
+    "Nvidia": "NVDA",
+    "Tesla": "TSLA",
+    "Apple": "AAPL",
+    "Microsoft": "MSFT",
+    "Meta": "META",
+    "Amazon": "AMZN",
+    "Alphabet": "GOOGL",
+    "JPMorgan Chase": "JPM",
+    "ExxonMobil": "XOM",
+    "Eli Lilly": "LLY",
+    "Broadcom": "AVGO"
   }
 }
