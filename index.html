@@ -71,7 +71,12 @@ a{color:var(--teal)}.scroll{overflow-x:auto}
 <div class="scroll"><table class="stack"><thead><tr><th>Ticker</th><th class="num">Bought</th><th class="num">Sold</th><th class="num">Net</th></tr></thead><tbody id="ins"></tbody></table></div>
 </div></section>
 
-<section class="band tint" id="funds"><div class="wrap">
+<section class="band tint"><div class="wrap">
+<h2>Shipping chokepoints</h2><p class="note">Daily vessel transits from IMF PortWatch. The change column compares the last 7 days with the 60-day average.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Chokepoint</th><th class="num">Latest day</th><th class="num">Tankers</th><th class="num">7-day avg</th><th class="num">vs 60 days</th></tr></thead><tbody id="shp"></tbody></table></div>
+</div></section>
+
+<section class="band" id="funds"><div class="wrap">
 <h2>13F holdings: what the funds bought and sold</h2>
 <p class="note">Each fund's latest 13F-HR against the quarter before. A change is valued at shares added or cut times the price implied by the filing. 13Fs are filed up to 45 days after quarter end and show long US positions only.</p>
 <h3>Most bought and sold across all funds</h3>
@@ -111,7 +116,7 @@ function card(id){const r=D[id];const t=TITLES[id];
  let body='';
  if(r.status==='ok'){body='<div class="h">'+esc(r.headline)+'</div><div class="d">'+esc(r.detail)+'</div>';
   if(id==='odds')body+='<div style="margin-top:6px">'+hbars(r.series,'%')+'</div>';
-  else if(id==='heat'||id==='aircraft'||id==='jets'||id==='ships')body+='<div style="margin-top:6px">'+hbars(r.series)+'</div>';
+  else if(id==='heat'||id==='aircraft'||id==='jets')body+='<div style="margin-top:6px">'+hbars(r.series)+'</div>';
   if(id==='jets'&&r.history&&r.history.length>3)body+=spark(r.history)+'<div class="d" style="font-size:12px">Jets airborne, last '+Math.round(r.history.length/12)+' hours</div>';
   else if(id!=='13f')body+=spark(r.series);
   if(id==='13f')body+='<div class="d"><a href="#funds">See buys and sells by fund</a></div>';
@@ -131,6 +136,8 @@ function renderTables(){const p=D.positioning;
  const a=D.attention;if(a&&a.status==='ok')$('att').innerHTML=a.rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+r.latest.toLocaleString('en-AU')+'</td><td class="num">'+r.median.toLocaleString('en-AU')+'</td><td class="num '+(r.ratio>=2?'pos':'')+'">'+r.ratio.toFixed(1)+'x</td></tr>').join('');
  const i=D.insiders;if(i&&i.status==='ok')$('ins').innerHTML=i.rows.map(r=>'<tr><td>'+esc(r.ticker)+'</td><td class="num">'+amt(r.buys)+'</td><td class="num">'+money(-r.sells)+'</td><td class="num '+cls(r.net)+'">'+money(r.net)+'</td></tr>').join('');
  else if(i)$('ins').innerHTML='<tr><td colspan="4">'+esc(i.error)+'</td></tr>';
+ const sh=D.ships;if(sh&&sh.status==='ok')$('shp').innerHTML=sh.rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="num">'+r.latest+'</td><td class="num">'+r.tankers+'</td><td class="num">'+r.avg7+'</td><td class="num '+(r.avg60>=5?cls(r.vs60):'')+'">'+sign(r.vs60)+Math.abs(r.vs60)+'%</td></tr>').join('');
+ else if(sh)$('shp').innerHTML='<tr><td colspan="5">'+esc(sh.error)+'</td></tr>';
  render13f()}
 
 function moveRows(list,neg){return list.map(m=>'<tr><td>'+esc(m.name)+(m.putcall?' ('+esc(m.putcall)+')':'')+' <span class="kind '+(neg?'neg':'pos')+'">'+esc(m.kind)+'</span></td><td class="num '+(neg?'neg':'pos')+'">'+money(m.delta_value)+'</td><td class="num">'+int(m.shares_prev)+' → '+Math.round(m.shares_now).toLocaleString('en-AU')+'</td></tr>').join('')||'<tr><td colspan="3">No changes</td></tr>'}

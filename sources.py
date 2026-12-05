@@ -20,7 +20,7 @@ CACHE = os.path.join(HERE, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
 CFG = {}
-VERSION = 7  # bump to make build.py refresh every signal on the next run
+VERSION = 8  # bump to make build.py refresh every signal on the next run
 
 
 def ua():
@@ -516,101 +516,59 @@ def jets():
     return out
 
 
-# ---------------------------------------------------------------- ships (aisstream.io)
-CHOKEPOINTS = {  # name: (lat_min, lon_min, lat_max, lon_max)
-    "Strait of Hormuz": (25.8, 55.8, 27.0, 57.2),
-    "Bab el-Mandeb": (12.3, 43.0, 13.0, 43.7),
-    "Suez Canal": (29.8, 32.2, 31.4, 32.7),
-    "Singapore Strait": (1.0, 103.4, 1.5, 104.4),
-    "Panama Canal": (8.8, -80.0, 9.5, -79.4),
-    "Bosphorus": (40.95, 28.95, 41.25, 29.15),
-    "Strait of Gibraltar": (35.8, -5.8, 36.1, -5.3),
-    "Dover Strait": (50.8, 1.2, 51.2, 1.8),
-    "Cape of Good Hope": (-35.0, 17.5, -33.8, 19.0),
-}
-SAMPLE_SECONDS = 120
+# ---------------------------------------------------------------- ships (IMF PortWatch)
+PORTWATCH = ("https://services9.arcgis.com/weJ1QsnbMYJlCHdG/ArcGIS/rest/services/"
+             "Daily_Chokepoints_Data/FeatureServer/0/query")
 
 
-def ais_sample(key, seconds):
-    """Listen to aisstream.io for `seconds`; return {chokepoint: {mmsi: (sog, name)}}."""
-    import asyncio
-    import websockets  # installed by the workflow (pip install websockets)
-
-    boxes = [[[a, b], [c, d]] for a, b, c, d in CHOKEPOINTS.values()]
-    found = {k: {} for k in CHOKEPOINTS}
-
-    def which(lat, lon):
-        for name, (a, b, c, d) in CHOKEPOINTS.items():
-            if a <= lat <= c and b <= lon <= d:
-                return name
-        return None
-
-    async def listen():
-        async with websockets.connect("wss://stream.aisstream.io/v0/stream", open_timeout=20) as ws:
-            await ws.send(json.dumps({"APIKey": key, "BoundingBoxes": boxes,
-                                      "FilterMessageTypes": ["PositionReport"]}))
-            end = time.time() + seconds
-            while time.time() < end:
-                try:
-                    raw = await asyncio.wait_for(ws.recv(), timeout=max(1, end - time.time()))
-                except asyncio.TimeoutError:
-                    break
-                m = json.loads(raw)
-                if "error" in m:
-                    raise RuntimeError("aisstream: " + str(m["error"]))
-                md = m.get("MetaData", {})
-                lat, lon = md.get("latitude"), md.get("longitude")
-                if lat is None or lon is None:
-                    continue
-                cp = which(lat, lon)
-                if cp:
-                    sog = (m.get("Message", {}).get("PositionReport", {}) or {}).get("Sog", 0) or 0
-                    found[cp][str(md.get("MMSI"))] = (sog, (md.get("ShipName") or "").strip())
-
-    asyncio.run(listen())
-    return found
+def pw_date(v):
+    if isinstance(v, (int, float)):  # epoch milliseconds
+        return datetime.fromtimestamp(v / 1000, timezone.utc).strftime("%Y-%m-%d")
+    return str(v)[:10]
 
 
 def ships():
-    out = base("ships", "Ships: vessels through shipping chokepoints",
-               "aisstream.io live AIS, sampled each run")
-    key = CFG.get("aisstream_api_key")
-    if not key:
-        out["status"] = "needs_key"
-        out["error"] = "Add a free aisstream.io key as the AISSTREAM_API_KEY repository secret."
-        return out
-    found = ais_sample(key, SAMPLE_SECONDS)
-    # daily unique moving vessels per chokepoint, kept through the Actions cache
-    path = os.path.join(CACHE, "ships_history.json")
-    try:
-        with open(path) as fh:
-            hist = json.load(fh)
-    except Exception:
-        hist = {"days": {}, "today": "", "seen": {}}
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    if hist["today"] != today:
-        hist["today"], hist["seen"] = today, {}
-    for cp, vessels in found.items():
-        moving = [mm for mm, (sog, _) in vessels.items() if sog >= 1]
-        seen = set(hist["seen"].get(cp, [])) | set(moving)
-        hist["seen"][cp] = sorted(seen)
-        hist["days"].setdefault(today, {})[cp] = len(seen)
-    for d in sorted(hist["days"])[:-60]:  # keep 60 days
-        del hist["days"][d]
-    with open(path, "w") as fh:
-        json.dump(hist, fh)
-    now_counts = {cp: sum(1 for sog, _ in v.values() if sog >= 1) for cp, v in found.items()}
-    days = sorted(hist["days"])
-    out["rows"] = [{"name": cp, "now": now_counts[cp], "today": hist["days"][today].get(cp, 0),
-                    "series": [[d, hist["days"][d].get(cp, 0)] for d in days]} for cp in CHOKEPOINTS]
-    out["rows"].sort(key=lambda r: -r["today"])
-    out["series"] = [[r["name"], r["today"]] for r in out["rows"]]
-    total_now = sum(now_counts.values())
-    out["headline"] = f"{total_now:,} vessels under way at {len(CHOKEPOINTS)} chokepoints"
-    out["detail"] = (f"Moving ships seen in a {SAMPLE_SECONDS}-second sample. Bars: unique vessels so far "
-                     f"today (UTC). Coverage is shore-based AIS, thin in parts of the Gulf and Red Sea.")
-    out["history_days"] = len(days)
-    out["as_of"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    out = base("ships", "Ships: transits through shipping chokepoints",
+               "IMF PortWatch daily chokepoint transits (satellite AIS)")
+    recs, offset = [], 0
+    while True:
+        q = urllib.parse.urlencode({"where": "1=1", "outFields": "date,portname,n_total,n_tanker,n_container",
+                                    "orderByFields": "date DESC", "resultOffset": offset,
+                                    "resultRecordCount": 1000, "f": "json"})
+        page = getj(f"{PORTWATCH}?{q}", ttl=3 * 3600)
+        if "error" in page:
+            raise RuntimeError("PortWatch: " + str(page["error"]))
+        feats = [f_["attributes"] for f_ in page.get("features", [])]
+        recs += feats
+        offset += len(feats)
+        if not feats or len({pw_date(r["date"]) for r in recs}) > 61 or not page.get("exceededTransferLimit"):
+            break
+    days = sorted({pw_date(r["date"]) for r in recs})[-60:]
+    keep = set(days)
+    by = {}
+    for r in recs:
+        d = pw_date(r["date"])
+        if d in keep:
+            by.setdefault(r["portname"], {})[d] = (r.get("n_total") or 0, r.get("n_tanker") or 0)
+    latest = days[-1]
+    rows = []
+    for name, ser in by.items():
+        tot = [ser.get(d, (0, 0))[0] for d in days]
+        wk = sum(tot[-7:]) / 7
+        base60 = sum(tot) / len(tot)
+        rows.append({"name": name, "latest": ser.get(latest, (0, 0))[0], "tankers": ser.get(latest, (0, 0))[1],
+                     "avg7": round(wk, 1), "avg60": round(base60, 1),
+                     "vs60": round(100 * (wk / base60 - 1)) if base60 else 0,
+                     "series": [[d, ser.get(d, (0, 0))[0]] for d in days]})
+    rows.sort(key=lambda r: -r["avg60"])
+    out["rows"] = rows
+    total = [sum(by[n].get(d, (0, 0))[0] for n in by) for d in days]
+    out["series"] = [[d, t] for d, t in zip(days, total)]
+    out["headline"] = f"{total[-1]:,} transits across {len(by)} chokepoints"
+    big = max(rows, key=lambda r: abs(r["vs60"]) if r["avg60"] >= 5 else 0)
+    out["detail"] = (f"Day of {latest}. Biggest shift: {big['name']}, 7-day average "
+                     f"{big['vs60']:+d}% against 60 days. PortWatch runs about a week behind.")
+    out["as_of"] = latest
     return out
 
 

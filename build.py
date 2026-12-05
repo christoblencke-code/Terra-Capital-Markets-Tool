@@ -19,13 +19,13 @@ DATA = os.path.join(SITE, "data")
 
 # minimum seconds between refreshes, per signal
 INTERVAL = {"odds": 0, "positioning": 3 * 3600, "insiders": 3600, "attention": 6 * 3600,
-            "13f": 12 * 3600, "power": 0, "heat": 1800, "aircraft": 900, "jets": 900, "ships": 0}
+            "13f": 12 * 3600, "power": 0, "heat": 1800, "aircraft": 900, "jets": 900, "ships": 3 * 3600}
 
 
 def load_config():
     with open(os.path.join(HERE, "config.json"), encoding="utf-8") as fh:
         cfg = json.load(fh)
-    for k in ("contact_email", "eia_api_key", "firms_map_key", "aisstream_api_key"):
+    for k in ("contact_email", "eia_api_key", "firms_map_key"):
         cfg[k] = os.environ.get("CROSSCURRENT_" + k.upper(), cfg.get(k, ""))
     return cfg
 

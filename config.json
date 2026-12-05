@@ -2,7 +2,6 @@
   "contact_email": "",
   "eia_api_key": "",
   "firms_map_key": "",
-  "aisstream_api_key": "",
   "port": 8765,
   "watchlist": [
     "AAPL",
