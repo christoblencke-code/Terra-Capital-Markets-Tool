@@ -20,7 +20,7 @@ CACHE = os.path.join(HERE, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
 CFG = {}
-VERSION = 11  # bump to make build.py refresh every signal on the next run
+VERSION = 12  # bump to make build.py refresh every signal on the next run
 
 
 def ua():
