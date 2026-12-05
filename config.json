@@ -1,0 +1,41 @@
+{
+  "contact_email": "",
+  "eia_api_key": "",
+  "firms_map_key": "",
+  "port": 8765,
+  "watchlist": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "BRK-B", "JPM", "XOM", "LLY", "AVGO"],
+  "attention_pages": {
+    "Berkshire Hathaway": "Berkshire_Hathaway",
+    "Nvidia": "Nvidia",
+    "Tesla": "Tesla,_Inc.",
+    "Apple": "Apple_Inc.",
+    "Microsoft": "Microsoft",
+    "Meta": "Meta_Platforms",
+    "Amazon": "Amazon_(company)",
+    "Alphabet": "Alphabet_Inc.",
+    "JPMorgan Chase": "JPMorgan_Chase",
+    "ExxonMobil": "ExxonMobil",
+    "Eli Lilly": "Eli_Lilly_and_Company",
+    "Broadcom": "Broadcom"
+  },
+  "cftc_contracts": {
+    "WTI crude (NYMEX)": "067651",
+    "Natural gas (NYMEX)": "023651",
+    "Gold (COMEX)": "088691",
+    "Copper (COMEX)": "085692",
+    "Corn (CBOT)": "002602"
+  },
+  "funds_13f": {
+    "Berkshire Hathaway": "1067983",
+    "Bridgewater Associates": "1350694",
+    "Pershing Square": "1336528",
+    "Renaissance Technologies": "1037389",
+    "Citadel Advisors": "1423053",
+    "Appaloosa": "1656456",
+    "Duquesne Family Office": "1536411",
+    "Third Point": "1040273",
+    "Baupost Group": "1061768",
+    "Tiger Global": "1167483",
+    "Coatue Management": "1135730"
+  }
+}
