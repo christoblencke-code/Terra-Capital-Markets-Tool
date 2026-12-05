@@ -530,19 +530,23 @@ def pw_date(v):
 def ships():
     out = base("ships", "Ships: transits through shipping chokepoints",
                "IMF PortWatch daily chokepoint transits (satellite AIS)")
+    since = (date.today() - timedelta(days=75)).isoformat()
     recs, offset = [], 0
-    while True:
-        q = urllib.parse.urlencode({"where": "1=1", "outFields": "date,portname,n_total,n_tanker,n_container",
+    for _ in range(5):  # the service returns up to 10,000 rows a page; 75 days x 28 is about 2,100
+        q = urllib.parse.urlencode({"where": f"date >= DATE '{since}'",
+                                    "outFields": "date,portname,n_total,n_tanker,n_container",
                                     "orderByFields": "date DESC", "resultOffset": offset,
-                                    "resultRecordCount": 1000, "f": "json"})
+                                    "resultRecordCount": 5000, "f": "json"})
         page = getj(f"{PORTWATCH}?{q}", ttl=3 * 3600)
         if "error" in page:
             raise RuntimeError("PortWatch: " + str(page["error"]))
         feats = [f_["attributes"] for f_ in page.get("features", [])]
         recs += feats
         offset += len(feats)
-        if not feats or len({pw_date(r["date"]) for r in recs}) > 61 or not page.get("exceededTransferLimit"):
+        if not feats or not page.get("exceededTransferLimit"):
             break
+    if not recs:
+        raise RuntimeError("PortWatch returned no rows since " + since)
     days = sorted({pw_date(r["date"]) for r in recs})[-60:]
     keep = set(days)
     by = {}

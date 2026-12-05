@@ -11,7 +11,11 @@ import sys
 import time
 from datetime import datetime, timezone
 
+import socket
+
 import sources
+
+socket.setdefaulttimeout(60)  # no single request may hang a run
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, "site")

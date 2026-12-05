@@ -41,7 +41,7 @@ jobs:
           CROSSCURRENT_CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
           CROSSCURRENT_EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
           CROSSCURRENT_FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
-        run: python build.py
+        run: python -u build.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
