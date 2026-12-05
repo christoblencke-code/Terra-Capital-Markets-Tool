@@ -23,7 +23,7 @@ DATA = os.path.join(SITE, "data")
 
 # minimum seconds between refreshes, per signal
 INTERVAL = {"odds": 0, "positioning": 3 * 3600, "insiders": 3600, "attention": 6 * 3600,
-            "13f": 12 * 3600, "tickers": 12 * 3600, "power": 0, "heat": 1800, "aircraft": 900, "jets": 900, "ships": 3 * 3600}
+            "13f": 12 * 3600, "tickers": 1800, "power": 0, "heat": 1800, "aircraft": 900, "jets": 900, "ships": 3 * 3600}
 
 
 def load_config():

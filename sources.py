@@ -31,7 +31,7 @@ def ua():
 _last_sec = [0.0]
 
 
-def get(url, ttl=0, binary=False, headers=None):
+def get(url, ttl=0, binary=False, headers=None, timeout=40):
     """GET with an on-disk cache. ttl in seconds; 0 means no cache; -1 means keep forever."""
     key = os.path.join(CACHE, urllib.parse.quote(url, safe="")[:200])
     if ttl and os.path.exists(key):
@@ -50,7 +50,7 @@ def get(url, ttl=0, binary=False, headers=None):
     h = {"User-Agent": agent, "Accept-Encoding": "identity", "Accept": "application/json, text/csv, */*"}
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
-    with urllib.request.urlopen(req, timeout=40) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         data = r.read()
     if ttl:
         with open(key, "wb") as f:
@@ -402,17 +402,20 @@ def cusip_tickers(cusips):
     except Exception:
         known = {}
     todo = [c for c in cusips if c and c not in known]
+    stop = time.time() + 150  # the rest are mapped on later runs
     for i in range(0, len(todo), 10):
+        if time.time() > stop:
+            break
         batch = todo[i:i + 10]
         body = json.dumps([{"idType": "ID_CUSIP", "idValue": c, "exchCode": "US"} for c in batch]).encode()
         req = urllib.request.Request("https://api.openfigi.com/v3/mapping", data=body, method="POST",
                                      headers={"Content-Type": "application/json",
                                               "User-Agent": "Crosscurrent research dashboard"})
         try:
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=20) as r:
                 res = json.loads(r.read())
         except Exception:
-            time.sleep(10)
+            time.sleep(6)
             continue
         for c, item in zip(batch, res):
             data = item.get("data") or []
@@ -428,7 +431,8 @@ def stooq_prices(ticker):
     sym = ticker.lower().replace(".", "-") + ".us"
     d2 = date.today()
     d1 = d2 - timedelta(days=200)
-    text = get(f"https://stooq.com/q/d/l/?s={sym}&d1={d1:%Y%m%d}&d2={d2:%Y%m%d}&i=d", ttl=20 * 3600)
+    text = get(f"https://stooq.com/q/d/l/?s={sym}&d1={d1:%Y%m%d}&d2={d2:%Y%m%d}&i=d", ttl=20 * 3600,
+               timeout=15)
     rows = list(csv.DictReader(io.StringIO(text)))
     return [[r["Date"], round(float(r["Close"]), 2)] for r in rows if r.get("Close") not in (None, "", "N/D")]
 
@@ -485,11 +489,24 @@ def tickers():
     pdir = os.path.join(OUT_DIR or os.path.join(HERE, "site", "data"), "prices")
     os.makedirs(pdir, exist_ok=True)
     got = 0
-    for t in sorted(index):
-        try:
-            pts = stooq_prices(t)
-        except Exception:
-            pts = []
+    budget = time.time() + 120  # cached prices fill in over a few runs; never stall a run
+    misses = 0
+    order = sorted(index, key=lambda t: (t not in CFG["watchlist"], -len(index[t]["holders"])))
+    for t in order:
+        pf = os.path.join(pdir, t + ".json")
+        pts = []
+        if time.time() < budget and misses < 8:
+            try:
+                pts = stooq_prices(t)
+                misses = 0
+            except Exception:
+                misses += 1
+        if not pts and os.path.exists(pf):  # keep the last good file
+            with open(pf) as fh:
+                pts = json.load(fh)
+            index[t]["last"] = pts[-1] if pts else None
+            got += bool(pts)
+            continue
         if pts:
             got += 1
             index[t]["last"] = pts[-1]
