@@ -43,7 +43,7 @@ def main():
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
                 old = json.load(fh)
-        fresh_enough = old and old.get("status") == "ok" and \
+        fresh_enough = old and old.get("status") == "ok" and old.get("v") == sources.VERSION and \
             time.time() - old.get("fetched", 0) < INTERVAL.get(name, 0)
         if fresh_enough and not force:
             r = old
@@ -51,6 +51,7 @@ def main():
         else:
             r = sources.run(name, fn)
             r["fetched"] = time.time()
+            r["v"] = sources.VERSION
             if r["status"] == "error" and old and old.get("status") == "ok":
                 # keep the last good data, flagged as stale
                 err = r["error"]
