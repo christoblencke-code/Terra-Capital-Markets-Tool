@@ -13,7 +13,7 @@ An alternative-data and 13F monitor. A GitHub Actions job runs every 5 minutes (
 | Heat from orbit (satellite detections) | NASA FIRMS | 30 minutes | `FIRMS_MAP_KEY` |
 | Business jets by region (48 jet types) | OpenSky positions + tar1090 aircraft database | 15 minutes | nothing |
 | All aircraft aloft by region | OpenSky Network | 15 minutes (anonymous rate limits) | nothing |
-| Ships through chokepoints | not built yet | | |
+| Ships through 9 chokepoints | aisstream.io live AIS, 2-minute sample per run | every run | `AISSTREAM_API_KEY` |
 
 ## Set-up
 
@@ -22,6 +22,7 @@ An alternative-data and 13F monitor. A GitHub Actions job runs every 5 minutes (
    - `CONTACT_EMAIL`: the SEC requires a contact email in the User-Agent of every request.
    - `EIA_API_KEY`: free from https://www.eia.gov/opendata/register.php
    - `FIRMS_MAP_KEY`: free from https://firms.modaps.eosdis.nasa.gov/api/map_key/
+   - `AISSTREAM_API_KEY`: free from https://aisstream.io (sign in with GitHub, then API Keys)
 3. Actions > "Refresh data and publish" > Run workflow. The first run reads every 13F and Form 4 filing and takes a few minutes; later runs reuse a cache.
 
 Watchlist, attention pages, CFTC contracts and 13F funds are all in `config.json` (funds by SEC CIK).

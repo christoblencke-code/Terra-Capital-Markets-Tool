@@ -2,8 +2,22 @@
   "contact_email": "",
   "eia_api_key": "",
   "firms_map_key": "",
+  "aisstream_api_key": "",
   "port": 8765,
-  "watchlist": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "BRK-B", "JPM", "XOM", "LLY", "AVGO"],
+  "watchlist": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "AMZN",
+    "GOOGL",
+    "META",
+    "TSLA",
+    "BRK-B",
+    "JPM",
+    "XOM",
+    "LLY",
+    "AVGO"
+  ],
   "attention_pages": {
     "Berkshire Hathaway": "Berkshire_Hathaway",
     "Nvidia": "Nvidia",

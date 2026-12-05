@@ -111,7 +111,7 @@ function card(id){const r=D[id];const t=TITLES[id];
  let body='';
  if(r.status==='ok'){body='<div class="h">'+esc(r.headline)+'</div><div class="d">'+esc(r.detail)+'</div>';
   if(id==='odds')body+='<div style="margin-top:6px">'+hbars(r.series,'%')+'</div>';
-  else if(id==='heat'||id==='aircraft'||id==='jets')body+='<div style="margin-top:6px">'+hbars(r.series)+'</div>';
+  else if(id==='heat'||id==='aircraft'||id==='jets'||id==='ships')body+='<div style="margin-top:6px">'+hbars(r.series)+'</div>';
   if(id==='jets'&&r.history&&r.history.length>3)body+=spark(r.history)+'<div class="d" style="font-size:12px">Jets airborne, last '+Math.round(r.history.length/12)+' hours</div>';
   else if(id!=='13f')body+=spark(r.series);
   if(id==='13f')body+='<div class="d"><a href="#funds">See buys and sells by fund</a></div>';
