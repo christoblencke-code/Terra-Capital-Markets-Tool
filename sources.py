@@ -471,15 +471,15 @@ def jets():
     hosts = ["https://api.airplanes.live/v2/type/", "https://api.adsb.lol/v2/type/"]
     for t in BIZJET_TYPES:
         data = None
-        for h in list(hosts):
+        for attempt in range(4):  # alternate hosts; back off when rate-limited
+            h = hosts[attempt % 2]
             try:
                 data = getj(h + t)
                 break
             except Exception as e:
                 last_err = f"{h.split('/')[2]}: {type(e).__name__}: {e}"
-                if len(hosts) > 1 and t == BIZJET_TYPES[0]:
-                    hosts.remove(h)  # first type failed on this host: stop trying it
-        time.sleep(1.05)  # the free APIs allow about one request a second
+                time.sleep(2 + attempt)
+        time.sleep(1.1)  # the free APIs allow about one request a second
         if data is None:
             fails += 1
             continue
