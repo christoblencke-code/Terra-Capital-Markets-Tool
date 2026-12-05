@@ -129,6 +129,20 @@ def fed_odds():
                   key=lambda r: -r[1])
     out["series"] = [list(r) for r in rows]
     top = rows[0]
+    # history of each outcome's probability, kept through the Actions cache
+    path = os.path.join(CACHE, "odds_history.json")
+    try:
+        with open(path) as fh:
+            hist = json.load(fh)
+    except Exception:
+        hist = {}
+    if hist.get("event") != e["event_ticker"]:
+        hist = {"event": e["event_ticker"], "points": []}
+    hist["points"].append([datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), {r[0]: r[1] for r in rows}])
+    hist["points"] = hist["points"][-600:]
+    with open(path, "w") as fh:
+        json.dump(hist, fh)
+    out["history"] = hist["points"]
     out["headline"] = f"{top[1]}% {top[0].lower()}"
     out["detail"] = f"{e.get('title', 'FOMC decision')} · market closes {close[:10]}"
     out["as_of"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

@@ -54,6 +54,9 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{font:500 14px Inter,sans-serif;min-height:36px;padding:0 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:18px;cursor:pointer}
 .tk{color:var(--teal);cursor:pointer;text-decoration:underline;text-underline-offset:2px;background:none;border:0;font:inherit;padding:0}
 .pfig{position:relative;height:220px}.pfig svg{position:absolute;inset:0;width:100%;height:100%}
+.alerts{margin-top:22px;border-top:1px solid var(--rule)}
+.al{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 14px;padding:9px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.al .k{font-size:13px;color:var(--mute);padding-top:2px}.al b{font-weight:600}
 a{color:var(--teal)}.scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
@@ -62,6 +65,7 @@ a{color:var(--teal)}.scroll{overflow-x:auto}
 <div class="mast"><b>Crosscurrent</b><span><span class="dot" id="dot"></span><span id="built">Loading signals…</span></span></div>
 <h1 id="title">Alternative data and fund filings, refreshed through the day</h1>
 <p class="lede" id="lede">Prediction odds, futures positioning, insider trades, attention, power, satellite heat, aircraft and quarterly 13F holdings, all from free public sources.</p>
+<div class="alerts" id="alerts" aria-live="polite"></div>
 <div class="grid" id="grid"></div>
 </div></section>
 
@@ -131,7 +135,7 @@ function card(id){const r=D[id];const t=TITLES[id];
   if(id==='odds')body+='<div style="margin-top:6px">'+hbars(r.series,'%')+'</div>';
   else if(id==='heat'||id==='aircraft'||id==='jets')body+='<div style="margin-top:6px">'+hbars(r.series)+'</div>';
   if(id==='jets'&&r.history&&r.history.length>3)body+=spark(r.history)+'<div class="d" style="font-size:12px">Jets airborne, last '+Math.round(r.history.length/12)+' hours</div>';
-  else if(id!=='13f')body+=spark(r.series);
+  if(!['odds','heat','aircraft','jets','13f'].includes(id))body+=spark(r.series);
   if(id==='13f')body+='<div class="d"><a href="#funds">See buys and sells by fund</a></div>';
   if(r.stale_error)body+='<div class="err">Latest refresh failed, showing last good data.</div>';
  }else body='<div class="err">'+esc(r.status==='needs_key'?'Not connected':'Fetch failed')+'</div><div class="d">'+esc(r.error)+'</div>';
@@ -176,7 +180,7 @@ async function loadAll(){try{const m=await (await fetch('data/manifest.json',{ca
  const b=m.built.startsWith('live')?'Local preview, fetched live':'Server refresh '+new Date(m.built).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
  $('built').textContent=b+' · page checks every minute';
  await Promise.all(m.signals.map(async id=>{try{const r=await (await fetch('data/'+id+'.json',{cache:'no-store'})).json();if(!(D[id]&&D[id].live))D[id]=r}catch(e){}renderGrid()}));
- indexTickers();renderTables();const d=$('dot');d.classList.remove('pulse');void d.offsetWidth;d.classList.add('pulse')}catch(e){$('built').textContent='Could not load data: '+e.message}}
+ indexTickers();renderTables();alerts();const d=$('dot');d.classList.remove('pulse');void d.offsetWidth;d.classList.add('pulse')}catch(e){$('built').textContent='Could not load data: '+e.message}}
 
 // Fast-moving feed fetched straight from the browser when the API allows it (CORS).
 // If it doesn't, the server copy above (refreshed every ~5 minutes) stays in place.
@@ -186,7 +190,7 @@ async function liveOdds(){try{const api='https://api.elections.kalshi.com/trade-
   if(!ms.length)continue;const c=ms.map(m=>m.close_time||'').sort()[0];if(!best||c<best.c)best={c,e,ms}}
  if(!best)return;const px=m=>{for(const k of['last_price_dollars','yes_bid_dollars'])if(m[k]!=null&&!isNaN(+m[k]))return +m[k]*100;return +m.last_price||0};
  const rows=best.ms.map(m=>[m.yes_sub_title||m.subtitle||m.ticker,Math.round(px(m))]).sort((a,b)=>b[1]-a[1]);
- D.odds={id:'odds',status:'ok',live:true,source:'Kalshi public API',headline:rows[0][1]+'% '+rows[0][0].toLowerCase(),detail:(best.e.title||'FOMC decision')+' · market closes '+best.c.slice(0,10),series:rows};
+ D.odds={id:'odds',status:'ok',live:true,history:D.odds&&D.odds.history,source:'Kalshi public API',headline:rows[0][1]+'% '+rows[0][0].toLowerCase(),detail:(best.e.title||'FOMC decision')+' · market closes '+best.c.slice(0,10),series:rows};
  renderGrid()}catch(e){/* blocked by CORS or offline: keep server data */}}
 
 
@@ -224,6 +228,20 @@ const pro=new ResizeObserver(()=>{const s=$('psvg');if(s&&s.dataset.p)drawPrice(
 $('q').addEventListener('change',e=>{if(e.target.value.trim())show(e.target.value.trim())});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim())show(e.target.value.trim())});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)});
+
+// ---------------- alerts: what changed, ranked by size
+function alerts(){const A=[];const pct=n=>Math.round(n)+'%';
+ const o=D.odds;if(o&&o.status==='ok'&&o.history&&o.history.length>1){const h=o.history,now=h[h.length-1];
+  const cut=new Date(Date.now()-864e5).toISOString().slice(0,16)+'Z';const then=(h.find(p=>p[0]>=cut)||h[0]);
+  for(const [k,v] of Object.entries(now[1])){const d=v-(then[1][k]??v);if(Math.abs(d)>=8)A.push({s:Math.abs(d)*2,k:'Fed odds',t:'<b>'+esc(k)+'</b> moved '+(d>0?'up':'down')+' '+Math.abs(d)+' points to '+v+'% since '+esc(then[0].slice(11,16))+' UTC yesterday'})}}
+ const p=D.positioning;if(p&&p.status==='ok')for(const r of p.rows){if(r.pctile<=10||r.pctile>=90)A.push({s:r.pctile<=10?100-r.pctile*5:r.pctile*5-400,k:'Positioning',t:'<b>'+esc(r.market)+'</b> speculators at the '+ord(r.pctile)+' percentile of the year ('+int(r.net)+' net)'})}
+ const at=D.attention;if(at&&at.status==='ok')for(const r of at.rows){if(r.ratio>=2.5)A.push({s:r.ratio*12,k:'Attention',t:tkLink(r.ticker,r.name)+' at <b>'+r.ratio.toFixed(1)+'x</b> normal Wikipedia readership'})}
+ const i=D.insiders;if(i&&i.status==='ok')for(const r of i.rows){if(r.buys>=1e6)A.push({s:40+Math.log10(r.buys)*5,k:'Insider buying',t:tkLink(r.ticker)+' insiders bought <b>'+amt(r.buys)+'</b> on the open market in 45 days'});else if(r.net<=-1e8)A.push({s:20+Math.log10(-r.net)*3,k:'Insider selling',t:tkLink(r.ticker)+' net insider selling of <b>'+amt(-r.net)+'</b> in 45 days'})}
+ const f=D['13f'];if(f&&f.status==='ok')for(const r of f.rows){if(r.error)continue;for(const m of r.buys){const w=100*m.value_now/r.total;if(m.kind==='New'&&!m.putcall&&w>=2)A.push({s:30+w*3,k:'New 13F stake',t:'<b>'+esc(r.fund)+'</b> opened '+(C2T[m.cusip]?tkLink(C2T[m.cusip],m.name):esc(m.name))+', '+amt(m.value_now)+' or '+w.toFixed(1)+'% of its book ('+esc(r.period)+')'})}
+  for(const m of r.sells){if(m.kind==='Exit'&&!m.putcall&&-m.delta_value/r.total>=0.03)A.push({s:25+(-m.delta_value/r.total)*300,k:'13F exit',t:'<b>'+esc(r.fund)+'</b> sold out of '+(C2T[m.cusip]?tkLink(C2T[m.cusip],m.name):esc(m.name))+' ('+amt(-m.delta_value)+')'})}}
+ const sh=D.ships;if(sh&&sh.status==='ok')for(const r of sh.rows){if(r.avg60>=5&&Math.abs(r.vs60)>=20)A.push({s:Math.abs(r.vs60),k:'Shipping',t:'<b>'+esc(r.name)+'</b> transits '+(r.vs60>0?'up ':'down ')+pct(Math.abs(r.vs60))+' over 7 days against the 60-day average'})}
+ A.sort((a,b)=>b.s-a.s);
+ $('alerts').innerHTML=A.length?A.slice(0,8).map(a=>'<div class="al"><span class="k">'+esc(a.k)+'</span><span>'+a.t+'</span></div>').join(''):''}
 const ro=new ResizeObserver(()=>drawSparks());ro.observe(document.body);
 loadAll().then(liveOdds);setInterval(loadAll,60000);setInterval(liveOdds,30000);
 }</script>
