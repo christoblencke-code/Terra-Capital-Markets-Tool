@@ -296,6 +296,12 @@ def parse_infotable(xml_text):
                                  "value": 0.0, "shares": 0.0, "putcall": pc})
         h["value"] += val
         h["shares"] += sh
+    # Since 2023 values are in dollars, but some filers still report thousands.
+    # If the median implied price per share is under $1, treat values as thousands.
+    px = sorted(h["value"] / h["shares"] for h in out.values() if h["shares"] and not h["putcall"])
+    if px and px[len(px) // 2] < 1:
+        for h in out.values():
+            h["value"] *= 1000
     return out
 
 

@@ -142,8 +142,9 @@ function render13f(){const f=D['13f'];if(!f)return;
  $('ftabs').innerHTML=f.rows.map((r,i)=>'<button data-i="'+i+'" aria-pressed="'+(i===fundSel)+'">'+esc(r.fund)+'</button>').join('');
  const r=f.rows[fundSel];
  if(r.error){$('fund').innerHTML='<p class="note">Could not read this fund\'s filings: '+esc(r.error)+'</p>';return}
- const tot=r.total;
- $('fund').innerHTML='<div class="facts"><span>Filer <b>'+esc(r.filer)+'</b></span><span>Quarter <b>'+esc(r.period)+'</b> vs '+esc(r.prev_period)+'</span><span>Filed <b>'+esc(r.filed)+'</b></span><span>Reported value <b>'+amt(tot)+'</b></span><span><b>'+r.positions+'</b> positions</span><span><a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK='+esc(r.cik)+'&type=13F-HR">Filings on EDGAR</a></span></div>'+
+ const tot=r.total;const newest=ok.map(x=>x.period).sort().pop();
+ const old=r.period<newest?'<p class="note neg">The newest 13F found for this fund is for '+esc(r.period)+', older than other funds ('+esc(newest)+'). It may have stopped filing or changed filer.</p>':'';
+ $('fund').innerHTML=old+'<div class="facts"><span>Filer <b>'+esc(r.filer)+'</b></span><span>Quarter <b>'+esc(r.period)+'</b> vs '+esc(r.prev_period)+'</span><span>Filed <b>'+esc(r.filed)+'</b></span><span>Reported value <b>'+amt(tot)+'</b></span><span><b>'+r.positions+'</b> positions</span><span><a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK='+esc(r.cik)+'&type=13F-HR">Filings on EDGAR</a></span></div>'+
  '<div class="two"><div class="scroll"><h3>Top buys</h3><table class="stack"><thead><tr><th>Holding</th><th class="num">Value added</th><th class="num">Shares</th></tr></thead><tbody>'+moveRows(r.buys,0)+'</tbody></table></div>'+
  '<div class="scroll"><h3>Top sells</h3><table class="stack"><thead><tr><th>Holding</th><th class="num">Value cut</th><th class="num">Shares</th></tr></thead><tbody>'+moveRows(r.sells,1)+'</tbody></table></div></div>'+
  '<h3 style="margin-top:26px">Ten largest holdings</h3><div class="scroll"><table class="stack"><thead><tr><th>Holding</th><th class="num">Value</th><th class="num">Share of book</th></tr></thead><tbody>'+
